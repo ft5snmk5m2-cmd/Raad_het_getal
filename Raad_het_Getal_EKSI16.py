@@ -1,0 +1,161 @@
+#standaard python bibliotheek.
+import os, sys, io
+import M5
+from M5 import *
+import m5ui
+import lvgl as lv
+from hardware import Rotary
+import random
+import time
+
+#globale variabelen
+page0 = None
+lblGok = None
+lblHint = None
+rotary = None
+gok = None
+geheim = None
+poging = None
+MAX_GETAL = None
+MIN_GETAL = 1
+niveau = None
+
+def setup():
+  #noem hier alle globale variabelen, zodat deze gebruikt kunnen worden in de setup functie.
+  global page0, lblGok, lblHint, rotary, gok, geheim, poging, MAX_GETAL, MIN_GETAL, niveau
+  #iets wat standaard is voor de M5STACK DIAL.
+  M5.begin()
+  Widgets.setRotation(0)
+  m5ui.init()
+  
+  #De achtergrond van het schermpje is wit.
+  page0 = m5ui.M5Page(bg_c=0xffffff)
+  #De namen van de labels, lblGok zie je al tekst 0 in het schermpje en lblHint zie je als tekst draai en druk in het schermpje.
+  lblGok = m5ui.M5Label("1", x=103, y=92, text_c=0x000000, bg_c=0xffffff, bg_opa=0, font=lv.font_montserrat_48, parent=page0)
+  lblHint = m5ui.M5Label("kies niveau 1-3", x=40, y=150, text_c=0x000000, bg_c=0xffffff, bg_opa=0, font=lv.font_montserrat_24, parent=page0)
+  #de waarde van het geheim wordt bepaald door de draaiknop en de waarde ligt tussen MIN_GETAL en MAX_GETAL.
+  #gedefinieerd in globale variabelen.
+  rotary = Rotary() 
+  #pagina 0 wordt geladen op het scherm.
+  page0.screen_load()
+  #het aantal pogingen start bij 0.
+  poging= 0
+  #zodra het geheim is geraden, dus draaiknopwaarde, ofwel gok is gelijk aan geheim, dan wordt er een nieuw spel opgestart.
+  #en nieuw spel moet aangeroepen worden voordat de speler het niveau van het spel kiest.
+  niveau= 0
+ 
+def kies_niveau():
+  #noem hier alle globale variabelen, zodat deze gebruikt kunnen worden in de kies_niveau functie.
+  global page0, lblGok, lblHint, rotary, gok, geheim, poging, MAX_GETAL, MIN_GETAL, niveau
+  #de keuze van het niveaum ofwel het aanatal draaien van de draaiknop vastzetten tussen 1 en 3.
+  keuze = rotary.get_rotary_value()
+  if keuze < 1:
+    keuze = 1
+    rotary.set_rotary_value(1)
+  elif keuze > 3:
+    keuze = 3
+    rotary.set_rotary_value(3)
+  #toon het gekozen niveau op het schermpje.
+  lblGok.set_text(str(keuze))
+
+   #klik op de knop voor de bevestiging van het niveau.
+  if BtnA.wasClicked():
+    niveau = keuze
+    #keuze voor niveau 1, geeft een geheim getal tussen 1 en 10.
+    if niveau == 1:
+      MAX_GETAL = 10
+    #keuze voor niveau 2, geeft een geheim getal tussen 1 en 50.
+    elif niveau == 2:
+      MAX_GETAL = 50
+    #keuze voor niveau 3 (deze blijft over), geeft een geheim getal tussen 1 en 100.
+    else: 
+      MAX_GETAL = 100
+    #de functie nieuw_spel wordt aangeroepen (het nieuwe geheime getal wordt bepaald).
+    nieuw_spel()
+    #het gekozen niveau en het geheime getal zie je in de shell.
+    print(f"niveau {niveau}, geheim: {geheim}")
+        
+def nieuw_spel():
+    #noem hier alle globale variabelen, zodat deze gebruikt kunnen worden in de nieuw_spel functie.
+    global page0, lblGok, lblHint, rotary, gok, geheim, poging, MAX_GETAL, MIN_GETAL, niveau
+    #het aantal pogingen start weer bij 0.
+    poging = 0
+    #er wordt een nieuw geheim getal gekozen.
+    geheim = random.randint(MIN_GETAL, MAX_GETAL)
+    #het geheime getal zie je in de shell.
+    print(f"geheim: {geheim}")
+    #de Gok tekst wordt weer 0, de hint tekst wordt weer draai en druk, de draaiknop wordt ook gereset.
+    lblGok.set_text("0")
+    lblHint.set_text("draai en druk")
+    rotary.reset_rotary_value()
+    
+def loop():
+  #noem hier alle globale variabelen, zodat deze gebruikt kunnen worden in de loop functie.
+  global page0, lblGok, lblHint, rotary, gok, geheim, poging, MAX_GETAL, MIN_GETAL, niveau
+  #M5STACK DIAL wordt bijgewerkt.
+  M5.update()
+  #als het niveau gelijk is aan 0, ofwel er is nog geen niveau gekozen, dan wordt de functie kies_niveau aangeroepen. 
+  if niveau ==0:
+     kies_niveau()
+  #als het niveau (1-3) gekozen is dan word er een nieuw spel gespeeld,
+  #de functie nieuw_spel wordt namelijk aangeroepen in de functie kies_niveau.
+  else:
+    #gok krijgt de waarde van hoe vaak er is gedraaid aan de draaiknop.
+    gok = rotary.get_rotary_value()
+    #de draaiknop wordt vastgezet op 0, zodat er niet lager dan 0 gedraaid kan worden.
+    if gok < 0:
+       gok = 0
+       rotary.set_rotary_value(0)
+    #de draaiknop wordt vastgezet op MAX_GETAL, zodat er niet hoger dan het MAX_GETAL gedraaid kan worden.
+    elif gok > MAX_GETAL:
+         gok = MAX_GETAL
+         rotary.set_rotary_value(MAX_GETAL)
+    #de waarde van de gok, dus het aantal keren gedraaid aan de draaiknop, is zichtbaar op het schermpje.
+    lblGok.set_text(str(gok))
+         #eigenlijk is dit een controle stap om te checken of er op de knop geklikt is, zo ja dan wordt de functie hint_voor aangeroepen.
+    if BtnA.wasClicked(): 
+       hint_voor()
+               
+def hint_voor():
+  #noem hier alle globale variabelen, zodat deze gebruikt kunnen worden in de hint_voor functie. 
+  global page0, lblGok, lblHint, rotary, gok, geheim, poging, MAX_GETAL, MIN_GETAL, niveau
+  #als er niet gedraaid is en wel geklikt (=0), dan verschijnt de tekst draai 1-10 keer op het schermpje.
+  if gok < MIN_GETAL:
+     lblHint.set_text(f"draai 1-{MAX_GETAL} keer")
+  else:
+    #als er wel gedraaid is en gedrukt , wordt dit als 1 poging geteld
+    #en verschijnt de waarde van de gok en van het geheim in de shell. 
+    poging += 1
+    print(f"gok: {gok}, geheim: {geheim}")
+    #als de gok lager is dan het geheime getal, dan verschijnt de hint hoger op het schermpje.
+    if gok < geheim:
+      lblHint.set_text("hoger")
+    #als de gok hoger is dan het geheime getal, dan verschijnt de hint lager op het schermpje.
+    elif gok > geheim:
+      lblHint.set_text("lager")
+    #als de gok hetzelfde is als het geheime getal, dan verschijnt de tekst geraden op het schermpje.
+    #en hoor je een geluidje en verschijnt de tekst geraden in x# pogingen in de shell voor 2 seconden,
+    #zodat deze te lezen is en neit direct de tekst van het nieuwe spel zichtbaar is.  
+    #het spel wordt gereset, er wordt een nieuw spel gestart, omdat de functie nieuw spel wordt aangeroepen.  
+    else:
+      lblHint.set_text("geraden")
+      Speaker.tone(880, 300)
+      print(f"geraden in {poging} poging(en)!")
+      M5.update()
+      time.sleep(2)
+      nieuw_spel()
+      
+#start met setup functie en daarna steeds de loop functie.      
+if __name__ == '__main__':
+  try:
+    setup()
+    while True:
+      loop()
+  except (Exception, KeyboardInterrupt) as e:
+    try:
+      m5ui.deinit()
+      from utility import print_error_msg
+      print_error_msg(e)
+    except ImportError:
+      print("please update to latest firmware")
+
